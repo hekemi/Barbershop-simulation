@@ -17,10 +17,8 @@ def rel_gain(prev_val, next_val):
 
 
 def detect_saturation(xs, ys, threshold=0.05, consecutive=2):
-    """
-    Сатурация считается достигнутой, если прирост метрики
-    меньше threshold на consecutive шагах подряд.
-    """
+    # Сатурация считается достигнутой, если прирост метрики
+    # меньше threshold на consecutive шагах подряд.
     streak = 0
     for i in range(len(ys) - 1):
         gain = rel_gain(ys[i], ys[i + 1])
