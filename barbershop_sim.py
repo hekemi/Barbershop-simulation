@@ -4,27 +4,36 @@ import csv
 import random
 
 
+# Один прогон модели для фиксированных параметров
 def simulate_one(k: int, n: int, p: float, t: int, service_time: int, rng: random.Random):
+    # busy_until[i] — момент, до которого i-й мастер занят
     busy_until = [0] * k
+
+    # Очередь ожидания (храним минуту прихода)
     queue = deque()
 
+    # Счетчики метрик
     served = 0
     lost = 0
     queue_sum = 0
     busy_sum = 0
 
+    # Поиск свободного мастера в текущую минуту
     def find_free_server(minute: int):
         for i, until in enumerate(busy_until):
             if until <= minute:
                 return i
         return None
 
+    # Начало обслуживания у выбранного мастера
     def start_service(server_idx: int, minute: int):
         nonlocal served
         busy_until[server_idx] = minute + service_time
         served += 1
 
+    # Основной цикл по минутам моделирования
     for minute in range(t):
+        # Освободившиеся мастера сразу берут клиентов из очереди
         while True:
             free_idx = find_free_server(minute)
             if free_idx is None or not queue:
@@ -32,19 +41,25 @@ def simulate_one(k: int, n: int, p: float, t: int, service_time: int, rng: rando
             queue.popleft()
             start_service(free_idx, minute)
 
+        # Новый клиент приходит с вероятностью p
         if rng.random() < p:
             free_idx = find_free_server(minute)
             if free_idx is not None:
+                # Есть свободный мастер
                 start_service(free_idx, minute)
             elif len(queue) < n:
+                # Мастера заняты, но есть место в очереди
                 queue.append(minute)
             else:
+                # Очередь заполнена — клиент потерян
                 lost += 1
 
+        # Поминутная статистика
         busy_count = sum(1 for until in busy_until if until > minute)
         queue_sum += len(queue)
         busy_sum += busy_count
 
+    # Средние показатели за время t
     rho = busy_sum / (k * t)
     l_avg = queue_sum / t
 
@@ -56,6 +71,7 @@ def simulate_one(k: int, n: int, p: float, t: int, service_time: int, rng: rando
     }
 
 
+# Усреднение по нескольким прогонам
 def simulate_avg(k: int, n: int, p: float, t: int, service_time: int, runs: int):
     rng = random.Random()
     total = {"Q": 0.0, "Qloss": 0.0, "rho": 0.0, "L": 0.0}
@@ -72,6 +88,7 @@ def simulate_avg(k: int, n: int, p: float, t: int, service_time: int, runs: int)
 
 
 def main():
+    # Параметры CLI
     parser = argparse.ArgumentParser()
     parser.add_argument("--t", type=int, default=480, help="Model time in minutes")
     parser.add_argument("--service-time", type=int, default=15, help="Service time in minutes")
@@ -81,6 +98,7 @@ def main():
 
     ps = [0.1, 0.2, 0.3, 0.4, 0.5]
 
+    # Запись таблицы результатов
     with open(args.output, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(
             f,
